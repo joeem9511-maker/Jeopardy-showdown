@@ -1,0 +1,207 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEOPARDY SHOWDOWN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100407;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:22px;background:linear-gradient(120deg,#35000c,#a90024,#35000c);border-bottom:3px solid #e8b64e}
+h1{margin:0;color:#ffe4a0;font-size:clamp(28px,5vw,55px);letter-spacing:4px;text-shadow:0 3px 15px #000}
+header p{margin:8px 0 0;color:#ffd9a1;letter-spacing:3px}
+main{max-width:1450px;margin:auto;padding:16px}
+.teams{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.team{background:#260912;border:2px solid #762037;border-radius:12px;padding:12px;text-align:center}
+.team.active{border-color:#ffca58;box-shadow:0 0 20px #e6a32b}
+.team input{width:100%;background:transparent;color:white;border:0;text-align:center;font-size:16px;font-weight:bold}
+.score{font-size:26px;color:#ffca58;margin-top:8px}
+.status{text-align:center;padding:14px;background:#310814;border:1px solid #a62b48;border-radius:10px;margin-bottom:15px;color:#ffdf9a;font-weight:bold}
+.board{display:grid;grid-template-columns:repeat(8,minmax(100px,1fr));gap:7px}
+.category{background:#8c102b;padding:15px 5px;text-align:center;font-weight:bold;font-size:clamp(11px,1.3vw,16px);min-height:75px;display:grid;place-items:center;border:1px solid #e7ae47;border-radius:5px}
+.tile{background:linear-gradient(145deg,#a80e30,#59091d);border:2px solid #e5b34d;border-radius:6px;color:#ffdc81;font-size:clamp(19px,2.4vw,32px);font-weight:bold;cursor:pointer;min-height:75px}
+.tile:hover{background:#d21a42;transform:scale(1.025)}
+.tile:disabled{opacity:.15;cursor:default}
+button{font-weight:bold}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0}
+.action{background:#9e1232;border:1px solid #e6b24e;color:white;border-radius:8px;padding:12px 18px;cursor:pointer}
+.action:hover{background:#d21c46}
+.overlay{display:none;position:fixed;inset:0;background:#090105f5;z-index:5;align-items:center;justify-content:center;padding:20px}
+.panel{width:min(700px,100%);background:linear-gradient(145deg,#46091b,#18050c);border:3px solid #e7b44f;border-radius:18px;padding:28px;text-align:center;box-shadow:0 0 50px #8e183c}
+.panel h2{color:#ffda8a;font-size:clamp(25px,5vw,42px)}
+.question{font-size:clamp(22px,4vw,36px);line-height:1.35;margin:30px 0}
+.answer{display:none;color:#ffe08c;font-size:25px;margin:20px}
+.small{color:#eab9c5}
+.buzzers{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.buzzers button{background:#bd173e;color:white;border:2px solid #ffc95e;border-radius:10px;padding:15px;cursor:pointer}
+#result{color:#ffda8a;font-size:20px}
+footer{text-align:center;color:#8f6872;padding:25px}
+@media(max-width:850px){.board{grid-template-columns:repeat(4,minmax(0,1fr))}.teams{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:450px){main{padding:8px}.category,.tile{min-height:65px}.category{font-size:10px}}
+</style>
+</head>
+<body>
+<header>
+<h1>JEOPARDY SHOWDOWN</h1>
+<p>THE ULTIMATE FRIENDS GAME</p>
+</header>
+<main>
+<section class="teams" id="teams"></section>
+<div class="status" id="status">SPIELSTART – Team 1 ist am Zug</div>
+<section class="board" id="board"></section>
+<div class="actions">
+<button class="action" onclick="showScores()">🏆 Zwischenstand</button>
+<button class="action" onclick="resetGame()">↻ Neues Spiel</button>
+</div>
+</main>
+<footer>JEOPARDY SHOWDOWN · RED EDITION</footer>
+
+<div class="overlay" id="overlay">
+<div class="panel">
+<h2 id="modalTitle">JEOPARDY</h2>
+<div class="small" id="modalInfo"></div>
+<div class="question" id="question"></div>
+<div class="answer" id="answer"></div>
+<div id="result"></div>
+<div id="controls"></div>
+</div>
+</div>
+
+<script>
+const categories=["ALLGEMEINWISSEN","FILM & SERIEN","MUSIK","SPORT","GEOGRAPHIE","GESCHICHTE","FOOD","FUN FACTS"];
+const questions=[
+["Was ist die Hauptstadt von Frankreich?","Paris"],
+["Wie viele Kontinente gibt es?","Sieben"],
+["Welcher Planet ist der Sonne am nächsten?","Merkur"],
+["Wie viele Seiten hat ein Würfel?","Sechs"],
+["Welches Gas atmen Menschen hauptsächlich ein?","Sauerstoff"],
+["Wie heißt der Zauberschüler mit der Narbe?","Harry Potter"],
+["In welcher Stadt lebt Batman?","Gotham City"],
+["Wie heißt die Eiskönigin?","Elsa"],
+["Wer spielt Iron Man im MCU?","Robert Downey Jr."],
+["Wie heißt die Schule in Wednesday?","Nevermore Academy"],
+["Welche Band sang Yellow?","Coldplay"],
+["Wie heißt der King of Pop?","Michael Jackson"],
+["Wie viele Saiten hat eine klassische Gitarre?","Sechs"],
+["Welches Instrument hat Tasten und Pedale?","Klavier"],
+["Wer sang Rolling in the Deep?","Adele"],
+["Wie viele Spieler hat ein Fußballteam auf dem Feld?","Elf"],
+["Wie lang ist ein Marathon?","42,195 Kilometer"],
+["In welchem Sport gibt es einen Slam Dunk?","Basketball"],
+["Wie viele Ringe hat das olympische Symbol?","Fünf"],
+["Welche Farbe hat die Karte für einen Platzverweis?","Rot"],
+["Welches Land hat die Form eines Stiefels?","Italien"],
+["Was ist die Hauptstadt von Japan?","Tokio"],
+["Welcher Ozean ist der größte?","Pazifik"],
+["Auf welchem Kontinent liegt Ägypten?","Afrika"],
+["Welches Land hat die meisten Einwohner?","Indien"],
+["In welchem Jahr fiel die Berliner Mauer?","1989"],
+["Wer war der erste Mensch auf dem Mond?","Neil Armstrong"],
+["Wie hieß das römische Reich auf Englisch?","Roman Empire"],
+["Wer erfand den Buchdruck in Europa?","Johannes Gutenberg"],
+["Wie hieß das Schiff von Kolumbus?","Santa Maria"],
+["Aus welchem Land kommt Sushi?","Japan"],
+["Welche Frucht ist Hauptzutat von Guacamole?","Avocado"],
+["Was ist die Hauptzutat von Hummus?","Kichererbsen"],
+["Welches Gewürz macht Curry oft gelb?","Kurkuma"],
+["Wie heißt italienischer Eiskaffee mit Espresso?","Affogato"],
+["Welches Tier schläft im Stehen?","Pferd"],
+["Wie viele Herzen hat ein Oktopus?","Drei"],
+["Welches Tier kann seine Farbe wechseln?","Chamäleon"],
+["Wie heißt die Angst vor Spinnen?","Arachnophobie"],
+["Wie viele Knochen hat ein erwachsener Mensch ungefähr?","206"]
+];
+let teams=Array.from({length:4},(_,i)=>({name:"TEAM "+(i+1),score:0}));
+let active=0,used=[],current=null,phase="normal",stealOrder=[],stealPos=0,locked=false;
+const values=[100,200,300,400,500];
+function renderTeams(){
+document.getElementById("teams").innerHTML=teams.map((t,i)=>`
+<div class="team ${i===active?'active':''}">
+<input value="${t.name}" onchange="teams[${i}].name=this.value">
+<div class="score">${t.score}</div>
+</div>`).join("");
+}
+function renderBoard(){
+let html=categories.map(c=>`<div class="category">${c}</div>`).join("");
+categories.forEach((c,cat)=>values.forEach((v,row)=>{
+let index=cat*5+row;
+html+=`<button class="tile" ${used.includes(index)?'disabled':''} onclick="openQuestion(${index})">${v}</button>`;
+}));
+document.getElementById("board").innerHTML=html;
+}
+function render(){renderTeams();renderBoard();document.getElementById("status").textContent="🎯 AM ZUG: "+teams[active].name;}
+function openQuestion(index){
+if(used.includes(index))return;
+used.push(index);current=index;phase="normal";locked=false;
+const cat=Math.floor(index/5),row=index%5;
+document.getElementById("modalTitle").textContent=categories[cat];
+document.getElementById("modalInfo").textContent=teams[active].name+" · "+values[row]+" PUNKTE";
+document.getElementById("question").textContent=questions[index][0];
+document.getElementById("answer").textContent="RICHTIGE ANTWORT: "+questions[index][1];
+document.getElementById("answer").style.display="none";
+document.getElementById("result").textContent="";
+document.getElementById("controls").innerHTML=`
+<button class="action" onclick="reveal()">Antwort anzeigen</button>
+<div class="actions">
+<button class="action" onclick="correct()">✓ Richtig</button>
+<button class="action" onclick="wrong()">✕ Falsch</button>
+</div>`;
+document.getElementById("overlay").style.display="flex";
+}
+function reveal(){document.getElementById("answer").style.display="block";}
+function correct(){
+if(locked)return;locked=true;
+teams[active].score+=values[current%5];
+document.getElementById("result").textContent="RICHTIG! "+teams[active].name+" bleibt am Zug!";
+document.getElementById("controls").innerHTML=`<button class="action" onclick="closeQuestion()">Weiter</button>`;
+}
+function wrong(){
+if(locked)return;locked=true;phase="steal";
+stealOrder=teams.map((t,i)=>i).filter(i=>i!==active);stealPos=0;
+document.getElementById("result").textContent="FALSCH! Die anderen Teams können buzzern.";
+nextSteal();
+}
+function nextSteal(){
+if(stealPos>=stealOrder.length){
+document.getElementById("result").textContent="Niemand richtig. Die Kontrolle wechselt.";
+document.getElementById("controls").innerHTML=`<button class="action" onclick="passTurn()">Weiter</button>`;
+return;
+}
+let i=stealOrder[stealPos];
+document.getElementById("status").textContent="🔴 STEAL-BUZZER: "+teams[i].name+" ist dran";
+document.getElementById("controls").innerHTML=`
+<p>${teams[i].name} – jetzt buzzern!</p>
+<button class="action" onclick="steal(${i})">🔔 BUZZER</button>
+<button class="action" onclick="stealWrong()">Falsch / keine Antwort</button>`;
+}
+function steal(i){
+teams[i].score+=values[current%5];
+active=i;
+document.getElementById("result").textContent=teams[i].name+" hat richtig geantwortet und übernimmt die Kontrolle!";
+document.getElementById("controls").innerHTML=`<button class="action" onclick="closeQuestion()">Weiter</button>`;
+renderTeams();
+}
+function stealWrong(){stealPos++;nextSteal();}
+function passTurn(){active=(active+1)%teams.length;closeQuestion();}
+function closeQuestion(){
+document.getElementById("overlay").style.display="none";
+phase="normal";render();
+}
+function showScores(){
+document.getElementById("modalTitle").textContent="🏆 ZWISCHENSTAND";
+document.getElementById("modalInfo").textContent="DAS RANKING";
+document.getElementById("question").innerHTML=[...teams].sort((a,b)=>b.score-a.score).map((t,i)=>`${i+1}. ${t.name} – ${t.score} Punkte`).join("<br>");
+document.getElementById("answer").style.display="none";
+document.getElementById("result").textContent="";
+document.getElementById("controls").innerHTML=`<button class="action" onclick="document.getElementById('overlay').style.display='none'">Zurück</button>`;
+document.getElementById("overlay").style.display="flex";
+}
+function resetGame(){
+if(!confirm("Wirklich ein neues Spiel starten?"))return;
+teams.forEach(t=>t.score=0);used=[];active=0;render();
+}
+render();
+</script>
+</body>
+</html>
